@@ -3,10 +3,11 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { PrismicNextLink, PrismicNextImage } from "@prismicio/next";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import NavDropdown from "../NavDropdown";
 import ArrowAsset from "../ArrowAsset";
 import { useEventsStore } from "@/store/eventsStore";
-import { getHashId } from "@/lib/nav";
+import { getHashId, getSectionId, isOnLinkPage } from "@/lib/nav";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import NavCtaButton from "./NavCtaButton";
@@ -58,6 +59,7 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const HeaderClient = ({ brand_logo, nav_links = [], nav_cta }) => {
+  const pathname = usePathname();
   const [activeId, setActiveId] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [eventsAccordionOpen, setEventsAccordionOpen] = useState(false);
@@ -75,72 +77,89 @@ const HeaderClient = ({ brand_logo, nav_links = [], nav_cta }) => {
   const isFieldEmpty = (field) => !field || field.link_type === "Any";
 
   useEffect(() => {
-    const ids = nav_links.map((item) => getHashId(item)).filter(Boolean);
+    // The sections whose visibility lights a dot: a link's own #section, or the
+    // homepage section of a page link (see lib/nav.js).
+    const ids = [...new Set(nav_links.map(getSectionId).filter(Boolean))];
     if (ids.length === 0) return;
+    // A page link's section (e.g. the video gallery) can be taller than the
+    // screen, which the start/end points below (made for shorter sections) don't
+    // suit: it is lit while the section covers the middle of the screen.
+    const pageSections = new Set(
+      nav_links.filter((l) => !getHashId(l)).map(getSectionId),
+    );
 
-    let triggers = [];
+    // Not every section is on every page (the homepage has them; the podcasts
+    // page has none), so each gets its trigger as it appears, and a missing one
+    // never holds the others back.
+    let build = null;
     let mo;
-    let mm;
+    let stopWatching;
 
-    const setup = () => {
-      mm = gsap.matchMedia();
+    const mm = gsap.matchMedia();
+    mm.add(
+      {
+        isMobile: "(max-width: 1023px)",
+        isLg: "(min-width: 1024px) and (max-width: 1279px)",
+        isXl: "(min-width: 1280px) and (max-width: 1535px)",
+        is2xl: "(min-width: 1536px) and (max-width: 1799px)",
+        is4xl: "(min-width: 1800px)",
+      },
+      (context) => {
+        const { isMobile, isLg, isXl, is2xl, is4xl } = context.conditions;
 
-     mm.add(
-        {
-          isMobile: "(max-width: 1023px)",
-          isLg: "(min-width: 1024px) and (max-width: 1279px)",
-          isXl: "(min-width: 1280px) and (max-width: 1535px)",
-          is2xl: "(min-width: 1536px) and (max-width: 1799px)",
-          is4xl: "(min-width: 1800px)",
-        },
-        (context) => {
-          const { isMobile, isLg, isXl, is2xl, is4xl } = context.conditions;
+        const getStart = () => {
+          if (isMobile) return "top 40%";
+          if (isLg) return "bottom bottom-=150";
+          if (isXl) return "bottom bottom";
+          if (is2xl) return "90% bottom";
+          if (is4xl) return "bottom bottom";
+          return "bottom bottom";
+        };
 
-          const getStart = () => {
-            if (isMobile) return "top 40%";
-            if (isLg) return "bottom bottom-=150";
-            if (isXl) return "bottom bottom";
-            if (is2xl) return "90% bottom";
-            if (is4xl) return "bottom bottom";
-            return "bottom bottom";
-          };
+        const triggers = new Map();
+        build = () => {
+          for (const id of ids) {
+            const el = document.getElementById(id);
+            if (!el || triggers.has(id)) continue;
+            triggers.set(
+              id,
+              ScrollTrigger.create({
+                trigger: el,
+                start: pageSections.has(id) ? "top center" : getStart(),
+                end: pageSections.has(id)
+                  ? "bottom center"
+                  : isMobile
+                    ? "bottom 70%"
+                    : "20% 0%",
+                // markers: process.env.NODE_ENV === "development",
+                onEnter: () => setActiveId(id),
+                onEnterBack: () => setActiveId(id),
+                onLeave: () => setActiveId((cur) => (cur === id ? null : cur)),
+                onLeaveBack: () =>
+                  setActiveId((cur) => (cur === id ? null : cur)),
+              }),
+            );
+          }
+        };
+        build();
 
-          const elements = ids
-            .map((id) => document.getElementById(id))
-            .filter(Boolean);
+        return () => {
+          triggers.forEach((t) => t.kill());
+          triggers.clear();
+          build = null;
+        };
+      },
+    );
 
-          triggers = elements.map((el) =>
-            ScrollTrigger.create({
-              trigger: el,
-              start: getStart(),
-              end: isMobile ? "bottom 70%" : "20% 0%",
-              // markers: process.env.NODE_ENV === "development",
-              onEnter: () => setActiveId(el.id),
-              onEnterBack: () => setActiveId(el.id),
-              onLeave: () => setActiveId((cur) => (cur === el.id ? null : cur)),
-              onLeaveBack: () =>
-                setActiveId((cur) => (cur === el.id ? null : cur)),
-            }),
-          );
-
-          return () => {
-            triggers.forEach((t) => t.kill());
-            triggers = [];
-          };
-        },
-      );
-    };
-
-    if (ids.every((id) => document.getElementById(id))) {
-      setup();
-    } else {
+    // Slices load lazily, so pick sections up as they show up; give up after a
+    // while (on a page without them they never will).
+    if (!ids.every((id) => document.getElementById(id))) {
       mo = new MutationObserver(() => {
-        if (ids.every((id) => document.getElementById(id))) {
-          setup();
-          mo.disconnect();
-        }
+        build?.();
+        if (ids.every((id) => document.getElementById(id))) mo.disconnect();
       });
       mo.observe(document.body, { childList: true, subtree: true });
+      stopWatching = setTimeout(() => mo.disconnect(), 8000);
     }
 
     let resizeTimeout;
@@ -148,14 +167,16 @@ const HeaderClient = ({ brand_logo, nav_links = [], nav_cta }) => {
       clearTimeout(resizeTimeout);
       resizeTimeout = setTimeout(() => ScrollTrigger.refresh(), 200);
     };
+    const refresh = () => ScrollTrigger.refresh();
     window.addEventListener("resize", debouncedResize);
-    window.addEventListener("orientationchange", () => ScrollTrigger.refresh());
+    window.addEventListener("orientationchange", refresh);
 
     return () => {
       mo?.disconnect();
-      mm?.revert();
-      triggers.forEach((t) => t.kill());
+      clearTimeout(stopWatching);
+      mm.revert();
       window.removeEventListener("resize", debouncedResize);
+      window.removeEventListener("orientationchange", refresh);
       clearTimeout(resizeTimeout);
     };
   }, [nav_links]);
@@ -302,11 +323,23 @@ const HeaderClient = ({ brand_logo, nav_links = [], nav_cta }) => {
     };
   }, [mobileOpen, eventsAccordionOpen, closeMobileMenu]);
 
+  // A link's dot is lit while its section is in view, or while on the page it
+  // leads to (e.g. /podcasts and the videos under it).
+  const isLinkActive = (item) => {
+    const sectionId = getSectionId(item);
+    return Boolean(
+      (sectionId && sectionId === activeId) || isOnLinkPage(pathname, item),
+    );
+  };
+
   const handleNavClick = (e, id) => {
     e.preventDefault();
     const target = document.getElementById(id);
     if (target) {
       target.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      // Not on the page that has this section (e.g. on /podcasts): go there.
+      window.location.assign(`/#${id}`);
     }
     closeMobileMenu({ returnFocus: false });
   };
@@ -345,7 +378,7 @@ const HeaderClient = ({ brand_logo, nav_links = [], nav_cta }) => {
           >
             {nav_links.map((item, index) => {
               const id = getHashId(item);
-              const isActive = id && id === activeId;
+              const isActive = isLinkActive(item);
               const isEventsLink =
                 item.text?.toLowerCase() === "events" || id === "events";
 
@@ -447,7 +480,7 @@ const HeaderClient = ({ brand_logo, nav_links = [], nav_cta }) => {
         >
           {nav_links.map((item, index) => {
             const id = getHashId(item);
-            const isActive = id && id === activeId;
+            const isActive = isLinkActive(item);
             const isEventsLink =
               item.text?.toLowerCase() === "events" || id === "events";
 
