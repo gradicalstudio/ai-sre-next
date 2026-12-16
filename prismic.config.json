@@ -2,6 +2,7 @@
   "repositoryName": "ai-sre-next",
   "routes": [
     { "type": "home_page", "path": "/" },
+    { "type": "videos", "path": "/podcasts" },
     { "type": "page", "path": "/:uid" }
   ]
 }

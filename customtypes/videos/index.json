@@ -1,0 +1,110 @@
+{
+  "format": "page",
+  "id": "videos",
+  "label": "Videos",
+  "repeatable": false,
+  "status": true,
+  "json": {
+    "Main": {
+      "title": {
+        "type": "Text",
+        "config": {
+          "label": "Page Title",
+          "placeholder": "Heading shown above the gallery"
+        }
+      },
+      "videos": {
+        "type": "Group",
+        "config": {
+          "label": "Videos",
+          "repeat": true,
+          "fields": {
+            "uid": {
+              "type": "Text",
+              "config": {
+                "label": "Video ID",
+                "placeholder": "Unique, lowercase, dashes: used in the share link (/podcasts/video-id)"
+              }
+            },
+            "thumbnail": {
+              "type": "Image",
+              "config": {
+                "label": "Thumbnail",
+                "constraint": { "width": 1920, "height": 1080 },
+                "thumbnails": []
+              }
+            },
+            "preview_clip": {
+              "type": "Link",
+              "config": {
+                "label": "Preview clip",
+                "placeholder": "Short silent video from the media library (hover preview)",
+                "select": "media",
+                "allowTargetBlank": false
+              }
+            },
+            "video_url": {
+              "type": "Link",
+              "config": {
+                "label": "Video URL",
+                "placeholder": "YouTube link or Wistia share link (https://<account>.wistia.com/s/...)",
+                "select": null,
+                "allowTargetBlank": false
+              }
+            },
+            "date": {
+              "type": "Date",
+              "config": {
+                "label": "Date"
+              }
+            },
+            "description": {
+              "type": "StructuredText",
+              "config": {
+                "label": "Description",
+                "single": "paragraph",
+                "allowTargetBlank": true
+              }
+            },
+            "meta_title": {
+              "type": "Text",
+              "config": {
+                "label": "Meta Title"
+              }
+            },
+            "meta_description": {
+              "type": "Text",
+              "config": {
+                "label": "Meta Description"
+              }
+            }
+          }
+        }
+      }
+    },
+    "SEO & Metadata": {
+      "meta_title": {
+        "type": "Text",
+        "config": {
+          "label": "Meta Title",
+          "placeholder": "A title of the page used for social media and search engines"
+        }
+      },
+      "meta_description": {
+        "type": "Text",
+        "config": {
+          "label": "Meta Description",
+          "placeholder": "A brief summary of the page"
+        }
+      },
+      "meta_image": {
+        "type": "Image",
+        "config": {
+          "label": "Meta Image",
+          "constraint": { "width": 2400, "height": 1260 },
+          "thumbnails": []
+        }
+      }
+    }
+  }
+}

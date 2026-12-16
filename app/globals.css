@@ -63,3 +63,19 @@
 .no-js .nav-fade-target {
   opacity: 1 !important;
 }
+
+/* Video gallery: keep the scrollbar's space reserved for as long as the page has
+   the grid. The video modal locks the page with `overflow: hidden` on <html>
+   (which removes the scrollbar); with the gutter reserved that never changes the
+   layout width, on open or on close. */
+html:has([data-video-grid]) {
+  scrollbar-gutter: stable;
+}
+
+
+/* Videos page entrance: the heading and cards start hidden (from the server
+   render) until VideosSection animates them in and removes `data-intro`. */
+[data-intro] [data-intro-heading],
+[data-intro] [data-intro-card] {
+  opacity: 0;
+}

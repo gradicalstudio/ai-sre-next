@@ -13,6 +13,7 @@ export const components = {
   participants: dynamic(() => import("./Participants")),
   report_slice: dynamic(() => import("./GetReport")),
   speakers_of_bangalore_edition: dynamic(() => import("./Speakers")),
+  video_gallery: dynamic(() => import("./VideoGallery")),
   video_showcase: dynamic(() => import("./VideoShowcase")),
   video_with_big_title: dynamic(() => import("./HeadingAndVideo")),
 };
